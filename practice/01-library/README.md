@@ -14,6 +14,17 @@ You will finish a tiny library system: books on a shelf, checkouts, searches, so
 
 All files are in `package main`, so they can use each other's types and functions with no imports.
 
+## Learning objectives
+
+By the end of this exercise you will be able to:
+
+- **Arrays:** declare a fixed-size array type (`[12]int`), index and range over it, and explain why assigning or returning an array copies it.
+- **Slices:** grow a slice with `append` (including `append(s, other...)`), return a safe copy with `make` and `copy`, remove an element with `append(s[:i], s[i+1:]...)`, and explain how `len`, `cap` and a shared backing array behave.
+- **Pointers into slices:** return `&s[i]` so callers can change the stored element, and explain why a pointer to a `range` variable does not work.
+- **Structs:** build structs with literals, embed one struct in another and use its promoted fields, and choose between value and pointer receivers.
+- **Functions:** return multiple values including an `error`, write variadic functions, pass functions as arguments (`Filter`, `Map`, `sort.SliceStable`), and return closures that capture variables.
+- **Code organisation:** split one package across several files and check your work with `go test`.
+
 ## How to work
 
 From the repo root:
