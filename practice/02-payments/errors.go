@@ -36,9 +36,8 @@ type InsufficientFundsError struct {
 // for you with %s or %v.
 //
 // The receiver is a pointer, so *InsufficientFundsError implements error and
-// the plain struct value does not. That is why Pay must return
-// &InsufficientFundsError{...}, and why main.go passes a
-// *InsufficientFundsError variable to errors.As.
+// the plain struct value does not. So whenever you create one (you will in
+// task 4), return &InsufficientFundsError{...}, not InsufficientFundsError{...}.
 func (e *InsufficientFundsError) Error() string {
 	return ""
 }

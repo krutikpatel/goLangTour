@@ -40,9 +40,26 @@ go test ./practice/02-payments -run Task4 -v    # just task 4
 go run ./practice/02-payments                   # the demo checkout
 ```
 
-Every test fails at first. Start by reading `payment.go`, then work through the tasks in order. Each `// TODO (task N)` comment in the code says what to do, and `TestTaskN...` checks it. You are done when `go test` prints `ok` and `go run` prints the output at the bottom of this page.
+Start by reading `payment.go`, then do the tasks in order. Each task only uses code from tasks before it, so you never need to look ahead. Each `// TODO (task N)` comment in the code says what to do, and `TestTaskN...` checks it. If you get stuck on syntax, the [Lessons](#lessons) section below has everything you need. You are done when `go test` prints `ok` and `go run` prints the output at the bottom of this page.
 
-There are no solutions in this repo, on purpose.
+Every test fails at first. There are no solutions in this repo, on purpose.
+
+## Task sequence
+
+| # | File | Goal | Concepts to apply | Builds on |
+|---|---|---|---|---|
+| 1 | `money.go` | `Amount.String` prints cents as `$12.34` | methods on a named type, value receiver, `fmt.Stringer`, `fmt.Sprintf` verbs | none |
+| 2 | `money.go` | `Amount.Split` divides a bill fairly | `make` a slice, indexing, `/` and `%` on integers, type conversion | none |
+| 3 | `errors.go` | `InsufficientFundsError.Error` | the `error` interface, custom error types, pointer receiver | 1 |
+| 4 | `methods.go` | `Card`: `Name`, `Pay`, `Refund`, `Balance` | pointer receivers, unexported fields, returning sentinel and custom errors | 1, 3 |
+| 5 | `methods.go` | `GiftCard`: `Name`, `Pay`, `Balance` | implicit interface implementation (no `Refund` means not a `Refunder`) | 1, 3 |
+| 6 | `methods.go` | `Cash`: `Name`, `Pay` | value receivers, unnamed receiver, `T` and `*T` method sets | none |
+| 7 | `processor.go` | `NewProcessor`, `Register`, `Methods` | `make(map)`, map of interface values, comma-ok lookup, nil interface check, sorting keys | 4, 5, 6 |
+| 8 | `processor.go` | `Charge` records a `Transaction` | map lookup, `append`, wrapping errors with `%w` | 7 |
+| 9 | `processor.go` | `Refund` a transaction | type assertion `m.(Refunder)`, updating a slice element by index | 8 |
+| 10 | `processor.go` | `History` and `TotalsByMethod` | copying a slice, summing into a map, zero value of a missing key | 8, 9 |
+| 11 | `report.go` | `Describe` and `TotalAvailable` | type switch with `case nil` and `default`, type assertion to a small interface, variadic args | 4, 5, 6 |
+| 12 | `report.go` | `WriteReport` to any `io.Writer` | `io.Writer`, `fmt.Fprintf`, width and alignment verbs, sorted map output | 10 |
 
 ## Tasks
 
@@ -72,6 +89,206 @@ There are no solutions in this repo, on purpose.
 
 11. **`Describe` and `TotalAvailable`**: a type switch reads fields only one concrete type has (`v.Limit` on `*Card`), with a `case nil` and a `default`. `TotalAvailable` adds up every method that is a `Balancer` and skips the rest.
 12. **`WriteReport`**: print the history and totals to any `io.Writer` with `fmt.Fprintf`. `main` passes `os.Stdout`, the test passes a `*strings.Builder`, and your function does not need to know which.
+
+## Lessons
+
+Everything you need for this exercise, in one place. Read it before you start, or come back to it later to revise.
+
+### 1. Methods
+
+A method is a function with a *receiver* written before its name. You can declare methods on any named type that is defined in the same package, not only on structs.
+
+```go
+type Amount int64                 // named type, underlying type int64
+
+func (a Amount) Cents() int64 {   // value receiver
+	return int64(a)
+}
+
+a := Amount(1234)
+a.Cents()                          // 1234
+a + 100                            // still works: Amount supports +, -, <, ==
+```
+
+- **Conversion:** `Amount(5)` turns an `int64` (or an untyped constant) into an `Amount`, and `int64(a)` goes back. Go never converts between named types silently: `var n int64 = a` does not compile.
+- **Integer maths:** `/` drops the remainder and `%` gives it. `1234 / 100` is `12` and `1234 % 100` is `34`. For negative numbers both keep the sign: `-150 / 100` is `-1` and `-150 % 100` is `-50`, so make the number positive first.
+
+### 2. Value receivers and pointer receivers
+
+```go
+func (c Card) Name() string  { ... }  // value receiver: c is a COPY
+func (c *Card) Pay(a Amount) error {    // pointer receiver: c points at the original
+	c.spent += a                        // changes the caller's Card
+	return nil
+}
+```
+
+- Use a **pointer receiver** when the method changes the receiver, or when the struct is large. A value receiver changes only its copy, and the change is lost when the method returns.
+- Use a **value receiver** for small types that never change, like `Amount` or an empty `struct{}`.
+- **Convention:** if any method of a type needs a pointer receiver, give all of its methods pointer receivers.
+- Go takes the address for you: with `var c Card`, `c.Pay(5)` means `(&c).Pay(5)`, and with `p := &c`, `p.Name()` means `(*p).Name()`.
+- A receiver you never use can be left unnamed: `func (Cash) Name() string`.
+- **Unexported fields:** a field whose name starts with a lower-case letter (`spent`) is visible only inside its package. Methods are how other code reads or changes it.
+
+### 3. Interfaces
+
+An interface is a set of method signatures. A type *implements* it just by having all those methods. There is no `implements` keyword.
+
+```go
+type PaymentMethod interface {
+	Name() string
+	Pay(amount Amount) error
+}
+
+var m PaymentMethod = &Card{...}   // ok: *Card has Name and Pay
+m.Pay(500)                          // calls (*Card).Pay
+```
+
+- **Method sets:** methods with a value receiver belong to both `T` and `*T`. Methods with a pointer receiver belong only to `*T`. So if `Pay` has a pointer receiver, `&Card{}` is a `PaymentMethod` but `Card{}` is not. If all methods use value receivers, like `Cash`, both `Cash{}` and `&Cash{}` are.
+- **Interface values** hold two things: a concrete type and a value of it. One `[]PaymentMethod` or `map[string]PaymentMethod` can hold `*Card`, `*GiftCard` and `Cash` together.
+- **Small interfaces** are idiomatic. Name a one-method interface after its method plus `-er`: `Refunder`, `Balancer`, `Stringer`, `Writer`.
+- **Embedding** combines interfaces: `type RefundableMethod interface { PaymentMethod; Refunder }` (written on separate lines) needs all three methods.
+- **Compile-time check:** `var _ PaymentMethod = (*Card)(nil)` costs nothing at run time and fails to build if `*Card` is missing a method. `_` is the blank identifier: the value is thrown away.
+
+### 4. Nil and interfaces
+
+```go
+var m PaymentMethod  // nil interface: no type, no value
+m == nil             // true
+m.Name()             // panic: nil pointer dereference
+
+var c *Card          // nil pointer
+m = c                // interface now holds (type *Card, value nil)
+m == nil             // FALSE: the interface has a type
+```
+
+Check `m == nil` before calling methods on an interface you were given. An interface holding a nil pointer is not `nil`.
+
+### 5. Type assertions and type switches
+
+A type assertion gets at the concrete value, or asks whether the value also implements another interface:
+
+```go
+c := m.(*Card)           // panics if m does not hold a *Card
+c, ok := m.(*Card)       // comma-ok form: ok is false instead of panicking
+r, ok := m.(Refunder)    // does m ALSO have a Refund method?
+if ok {
+	r.Refund(500)
+}
+```
+
+A type switch tests several types in turn. Inside each case, `v` has that case's type:
+
+```go
+switch v := m.(type) {
+case *Card:
+	fmt.Println(v.Limit)    // v is a *Card here
+case Cash:
+	fmt.Println("cash")     // v is a Cash here
+case nil:
+	fmt.Println("nothing")  // m itself is nil
+default:
+	fmt.Println(v.Name())   // v is a PaymentMethod here
+}
+```
+
+Write `case *Card` when the interface holds a pointer. `case Card` would never match it.
+
+### 6. Standard interfaces
+
+| Interface | Method | What uses it |
+|---|---|---|
+| `fmt.Stringer` | `String() string` | `fmt` prints with it for `%v`, `%s` and `Println` |
+| `error` | `Error() string` | every function that can fail |
+| `io.Writer` | `Write(p []byte) (n int, err error)` | `fmt.Fprintf`, files, `os.Stdout`, `*strings.Builder`, `*bytes.Buffer` |
+
+- Inside `String`, never format the receiver with `%v` or `%s`: that calls `String` again, forever. Convert it first, for example `int64(a)`.
+- A function that takes an `io.Writer` works with the screen, a file, or a string builder in a test, without knowing which.
+
+### 7. Errors
+
+```go
+// Sentinel error: one fixed value, compared by identity.
+var ErrInvalidAmount = errors.New("amount must be positive")
+
+// Custom error type: carries data.
+type InsufficientFundsError struct{ Need, Have Amount }
+
+func (e *InsufficientFundsError) Error() string {
+	return fmt.Sprintf("need %s, have %s", e.Need, e.Have)
+}
+
+return &InsufficientFundsError{Need: 10, Have: 5}   // pointer, because Error has a pointer receiver
+```
+
+- **Wrapping** adds context and keeps the original: `fmt.Errorf("charge %s: %w", name, err)`. Use `%w` (not `%v`) for the error you wrap.
+- **`errors.Is(err, ErrInvalidAmount)`** is true if `err` is, or wraps, that sentinel. Prefer it to `err == ErrInvalidAmount`.
+- **`errors.As(err, &target)`** finds an error of a type in the chain and stores it in `target`:
+
+  ```go
+  var short *InsufficientFundsError
+  if errors.As(err, &short) {
+  	fmt.Println(short.Need - short.Have)
+  }
+  ```
+
+- **Conventions:** error messages are lower case with no full stop, sentinel names start with `Err`, error types end with `Error`, and `error` is the last return value. On error, return the zero value for the other results (`Transaction{}`, `nil`, `0`).
+
+### 8. Maps
+
+```go
+m := make(map[string]PaymentMethod)   // or map[string]PaymentMethod{}
+m["cash"] = Cash{}                     // insert or replace
+v := m["cash"]                         // missing key gives the zero value (nil here)
+v, ok := m["paypal"]                   // comma-ok: ok is false if missing
+delete(m, "cash")
+len(m)
+
+totals := map[string]Amount{}
+totals["cash"] += 399                  // works even if the key was missing (0 + 399)
+```
+
+- The zero value of a map is `nil`. Reading a nil map is fine, but **writing to it panics**, so a constructor like `NewProcessor` must `make` it.
+- `for k, v := range m` visits keys in a **random order**. For stable output, collect the keys and sort them:
+
+  ```go
+  keys := make([]string, 0, len(m))
+  for k := range m {
+  	keys = append(keys, k)
+  }
+  sort.Strings(keys)
+  ```
+
+### 9. Slices
+
+```go
+parts := make([]Amount, n)          // n zero values, ready to index
+parts[0] += 1
+history = append(history, tx)        // appending to a nil slice is fine
+
+cp := make([]Transaction, len(history))
+copy(cp, history)                    // a copy callers cannot use to change history
+```
+
+- `for i, tx := range history` gives `tx` as a **copy** of each element. To change the element, assign through the index: `history[i].Refunded = true`.
+- **Variadic** parameters collect arguments into a slice: `func TotalAvailable(ms ...PaymentMethod)` is called as `TotalAvailable(a, b)` or `TotalAvailable(list...)`, and `ms` has type `[]PaymentMethod`.
+
+### 10. Formatting with fmt
+
+| Verb | Prints | Example |
+|---|---|---|
+| `%v` | default format (uses `String()` if present) | `$12.34` |
+| `%s` | string, or `String()` / `Error()` | `card *4242` |
+| `%q` | quoted string | `"paypal"` |
+| `%d` | integer | `1234` |
+| `%02d` | integer padded to 2 digits with zeros | `05` |
+| `%-20s` | left-aligned in 20 columns | `cash                ` |
+| `%9s` | right-aligned in 9 columns | `   $3.99` |
+| `%T` | the value's type | `*main.Card` |
+| `%+v` | struct with field names | `{ID:1 Method:cash ...}` |
+
+- `fmt.Sprintf` returns a string, `fmt.Printf` prints to the screen, `fmt.Fprintf(w, ...)` writes to any `io.Writer`.
+- `"card *" + c.Last4` joins strings with `+`, which is fine for short ones.
 
 ## Expected output
 
