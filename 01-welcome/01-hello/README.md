@@ -1,4 +1,4 @@
-# Hello, 世界
+# Hello
 
 *Welcome! · lesson 1*
 
