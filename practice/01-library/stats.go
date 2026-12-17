@@ -12,7 +12,7 @@ type MonthlyCounts [12]int
 
 // Record adds n to the count for month (1 to 12).
 //
-// TODO (task 9):
+// TODO (task 4):
 //   - Return an error if month is outside 1 to 12, or n is negative.
 //   - Otherwise add n at index month-1.
 //
@@ -31,7 +31,7 @@ func (m *MonthlyCounts) Record(month, n int) error {
 
 // Total returns the sum of all 12 months.
 //
-// TODO (task 9): use a for ... range loop.
+// TODO (task 4): use a for ... range loop.
 func (m MonthlyCounts) Total() int {
 	var ret int
 	/*
@@ -48,7 +48,7 @@ func (m MonthlyCounts) Total() int {
 // Busiest returns the month (1 to 12) with the highest count, and that
 // count. On a tie the earlier month wins. All zeros returns (1, 0).
 //
-// TODO (task 9)
+// TODO (task 4)
 func (m MonthlyCounts) Busiest() (month, count int) { // return vars are declared already, so just use them
 	month, count = 1, 0
 	for i, n := range m {

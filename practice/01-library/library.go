@@ -26,7 +26,7 @@ func NewLibrary(name string) *Library {
 //
 // Add is variadic: call it as lib.Add(3, b1, b2) or lib.Add(3, books...).
 //
-// TODO (task 4):
+// TODO (task 5):
 //   - Record len(books) in l.added for that month. Return its error, if any,
 //     before adding anything.
 //   - Append all the books to l.books in one append call.
@@ -48,7 +48,7 @@ func (l *Library) Add(month int, books ...Book) error { //we could do books []Bo
 
 // Len returns how many different titles the library holds.
 //
-// TODO (task 4)
+// TODO (task 5)
 func (l *Library) Len() int {
 	return len(l.books)
 }
@@ -58,7 +58,7 @@ func (l *Library) Len() int {
 // It must return a copy: changing the returned slice must not change the
 // library.
 //
-// TODO (task 5): use make and copy.
+// TODO (task 6): use make and copy.
 func (l *Library) Books() []Book {
 	copyOfBooks := make([]Book, len(l.books))
 	copy(copyOfBooks, l.books)
@@ -68,7 +68,7 @@ func (l *Library) Books() []Book {
 // Find returns a pointer to the stored book with that title, so that the
 // caller can check it out. It returns false if there is no such book.
 //
-// TODO (task 6): return &l.books[i], not a pointer to a loop variable.
+// TODO (task 7): return &l.books[i], not a pointer to a loop variable.
 // Think about why.
 func (l *Library) Find(title string) (*Book, bool) {
 	/*
@@ -92,7 +92,7 @@ func (l *Library) Find(title string) (*Book, bool) {
 // FindByAuthor returns the books written by the named author, in shelf
 // order. It returns an empty (nil) slice if there are none.
 //
-// TODO (task 6)
+// TODO (task 7)
 func (l *Library) FindByAuthor(name string) []Book {
 	var ret []Book
 	for i := range l.books {
@@ -107,7 +107,7 @@ func (l *Library) FindByAuthor(name string) []Book {
 // Remove takes the book with that title off the shelf, keeping the other
 // books in order. It returns ErrNotFound if there is no such book.
 //
-// TODO (task 7): use append(l.books[:i], l.books[i+1:]...).
+// TODO (task 8): use append(l.books[:i], l.books[i+1:]...).
 func (l *Library) Remove(title string) error {
 	for i := range l.books {
 		if l.books[i].Title == title {
@@ -122,7 +122,7 @@ func (l *Library) Remove(title string) error {
 // SortByYear orders the shelf from oldest to newest. Books from the same
 // year keep their current order.
 //
-// TODO (task 8): use sort.SliceStable, passing a function literal as the
+// TODO (task 9): use sort.SliceStable, passing a function literal as the
 // "less" function.
 func (l *Library) SortByYear() {
 	sort.SliceStable(l.books, func(i, j int) bool {

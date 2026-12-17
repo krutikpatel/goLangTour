@@ -25,19 +25,37 @@ By the end of this exercise you will be able to:
 - **Functions:** return multiple values including an `error`, write variadic functions, pass functions as arguments (`Filter`, `Map`, `sort.SliceStable`), and return closures that capture variables.
 - **Code organisation:** split one package across several files and check your work with `go test`.
 
+## Task sequence
+
+Do the tasks in this order. Each task needs only Go you have already seen in the [Lessons](#lessons) section and code from earlier tasks: never code from a later one. `TestTaskN` checks task N using only tasks 1 to N.
+
+| # | File | Implement | Goal | Concepts to apply |
+|---|---|---|---|---|
+| 1 | `book.go` | `NewBook` | Build a valid `Book`, or return an error | struct literals, embedded structs, multiple return values, `errors.New` |
+| 2 | `book.go` | `Book.String` | Format a book as `Title (Year) by Name` | value receivers, promoted fields, `fmt.Sprintf`, the `Stringer` interface |
+| 3 | `book.go` | `Book.Checkout`, `Book.Return` | Take a copy off the shelf and put it back | pointer receivers, sentinel errors |
+| 4 | `stats.go` | `MonthlyCounts.Record`, `Total`, `Busiest` | Count books per month in a fixed array | arrays, indexing, `for ... range`, arrays are values, named results |
+| 5 | `library.go` | `Library.Add`, `Library.Len` | Put books on the shelf and record their month | variadic parameters, `append(s, other...)`, `len`, `if err := ...; err != nil` |
+| 6 | `library.go` | `Library.Books` | Return the shelf without letting callers change it | `make`, `copy`, shared backing arrays |
+| 7 | `library.go` | `Library.Find`, `FindByAuthor` | Look books up by title or author | pointers to slice elements (`&s[i]`), range copies, nil slices |
+| 8 | `library.go` | `Library.Remove` | Take one book out, keeping the order | slicing `s[a:b]`, `append(s[:i], s[i+1:]...)`, `len` vs `cap` |
+| 9 | `library.go` | `Library.SortByYear` | Sort the shelf oldest first | function literals, closures, `sort.SliceStable` |
+| 10 | `stats.go` | `Filter`, `Map` | Apply any rule or transform to a list of books | function types as parameters, preallocating with `make` |
+| 11 | `stats.go` | `PublishedBefore`, `TotalCopies` | Build a reusable filter and sum copies | returning closures, calling variadics with `s...` |
+
 ## How to work
 
 From the repo root:
 
 ```sh
 go test ./practice/01-library                  # all tasks
-go test ./practice/01-library -run Task3 -v    # just task 3
+go test ./practice/01-library -run Task5 -v    # just task 5
 go run ./practice/01-library                   # the full program
 ```
 
 Every test fails at first. Work through the tasks in order. Each `// TODO (task N)` comment in the code says what to do, and `TestTaskN...` checks it. You are done when `go test` prints `ok` and `go run` prints the output at the bottom of this page.
 
-There are no solutions in this repo, on purpose.
+No reference solution is provided, on purpose.
 
 ## Tasks
 
@@ -47,19 +65,161 @@ There are no solutions in this repo, on purpose.
 2. **`String`**: return `Title (Year) by Name` with `fmt.Sprintf`. Because `Book` now has a `String() string` method, `fmt.Println(b)` uses it.
 3. **`Checkout` and `Return`**: change `Copies`. Return `ErrNoCopies` when none are left. Try changing `Checkout` to a value receiver `(b Book)` and run the test: why does it fail?
 
+### Arrays (`stats.go`)
+
+4. **`MonthlyCounts`**: `Record`, `Total` and `Busiest` on a `[12]int`. The test copies the array (`snapshot := m`) and checks the original did not change. Answer the question in the comment: why does `Record` need a pointer receiver?
+
 ### Slices (`library.go`)
 
-4. **`Add` and `Len`**: append every book in one `append(l.books, books...)` call. Record the month first so that a bad month adds nothing.
-5. **`Books`**: return a *copy* with `make` and `copy`. If you return `l.books` directly, the test changes your library through the returned slice. Slices share their backing array.
-6. **`Find` and `FindByAuthor`**: `Find` must return `&l.books[i]`. With `for _, b := range l.books { return &b, true }` you return a pointer to a copy, and a checkout would not reach the library.
-7. **`Remove`**: cut one element out with `append(l.books[:i], l.books[i+1:]...)`. Afterwards print `len` and `cap` of `l.books`: the length drops, the capacity does not.
-8. **`SortByYear`**: call `sort.SliceStable` with a function literal `func(i, j int) bool`. That literal is a closure over `l.books`.
+5. **`Add` and `Len`**: call `l.added.Record` from task 4 first, so that a bad month adds nothing. Then append every book in one `append(l.books, books...)` call.
+6. **`Books`**: return a *copy* with `make` and `copy`. If you return `l.books` directly, the test changes your library through the returned slice. Slices share their backing array.
+7. **`Find` and `FindByAuthor`**: `Find` must return `&l.books[i]`. With `for _, b := range l.books { return &b, true }` you return a pointer to a copy, and a checkout would not reach the library.
+8. **`Remove`**: cut one element out with `append(l.books[:i], l.books[i+1:]...)`. Afterwards print `len` and `cap` of `l.books`: the length drops, the capacity does not.
+9. **`SortByYear`**: call `sort.SliceStable` with a function literal `func(i, j int) bool`. That literal is a closure over `l.books`.
 
-### Arrays and functions (`stats.go`)
+### Functions (`stats.go`)
 
-9. **`MonthlyCounts`**: `Record`, `Total` and `Busiest` on a `[12]int`. The test copies the array (`snapshot := m`) and checks the original did not change. Answer the question in the comment: why does `Record` need a pointer receiver?
 10. **`Filter` and `Map`**: take a function as an argument. In `Map`, make the result with `make([]string, len(books))` and assign by index instead of appending.
 11. **`PublishedBefore` and `TotalCopies`**: return a closure that remembers `year`, and add up a variadic `...Book`.
+
+## Lessons
+
+Everything you need for this exercise, grouped by topic. Use it as a reference while you work, and to revise later.
+
+### Packages and files
+
+- Every `.go` file in a folder starts with the same `package` clause. Files in one package see each other's types, functions and variables with no import.
+- `package main` with a `func main()` builds a program. `go run ./path` runs it, and `go test ./path` runs the `_test.go` files in the folder.
+- Names that start with a capital letter (`Book`, `NewBook`) are exported, visible outside the package. Lowercase names (`books`, `added`) are private to the package.
+
+### Structs
+
+```go
+type Author struct {
+	Name    string
+	Country string
+}
+
+type Book struct {
+	Author        // embedded field: its name is Author, its type is Author
+	Title  string
+	Year   int
+	Copies int
+}
+```
+
+- **Struct literal:** `Book{Author: a, Title: "Go", Year: 2015}`. Fields you leave out get their zero value (`""`, `0`, `nil`, `false`).
+- **Embedding:** the embedded struct's fields are *promoted*, so `b.Name` means `b.Author.Name`. Its methods are promoted too.
+- **Comparing:** `==` works on structs when every field is comparable. Slices, maps and functions are not comparable, so a struct holding one cannot use `==`.
+- **Constructor convention:** a function named `NewX` that builds and checks an `X`, returning `(X, error)` or `*X`.
+
+### Methods and receivers
+
+```go
+func (b Book) String() string { ... }  // value receiver: works on a copy
+func (b *Book) Checkout() error { ... } // pointer receiver: changes the original
+```
+
+- Use a **pointer receiver** when the method must change the receiver, or the struct is large. Use a **value receiver** for small, read-only methods.
+- Go takes the address for you: if `b` is a `Book` variable, `b.Checkout()` runs `(&b).Checkout()`.
+- A type with a `String() string` method satisfies `fmt.Stringer`, so `fmt.Println` and `%v` print it that way.
+- Convention: keep all methods of one type on the same kind of receiver where you can.
+
+### Errors
+
+- `error` is an interface. `nil` means success. Make a simple one with `errors.New("message")` or `fmt.Errorf("bad month %d", m)`.
+- Return the error as the **last** value: `func NewBook(...) (Book, error)`. On failure return the zero value plus the error: `return Book{}, err`.
+- **Sentinel errors** are package-level variables, such as `var ErrNoCopies = errors.New("no copies left")`. Callers check them with `errors.Is(err, ErrNoCopies)`.
+- Idiom: `if err := f(); err != nil { return err }` keeps `err` scoped to the `if`.
+- Convention: error strings start lowercase and have no final punctuation.
+
+### Arrays
+
+```go
+type MonthlyCounts [12]int // the length is part of the type
+
+var m MonthlyCounts // all 12 entries are 0
+m[2] = 5            // index from 0 to len(m)-1; out of range panics
+for i, v := range m { ... }
+```
+
+- Arrays are **values**: `snapshot := m` copies all 12 numbers, and passing an array to a function or a value receiver copies it too.
+- So a method that changes an array type needs a pointer receiver: `func (m *MonthlyCounts) Record(...)`. Inside it, `m[i]` works directly; Go dereferences the pointer for you.
+- Returning an array also returns a copy, which is why `Library.Stats` is safe as it is.
+
+### Slices
+
+```go
+var s []Book              // nil slice: len 0, cap 0, ready to append to
+s = append(s, b1, b2)     // add values
+s = append(s, other...)   // add every element of another slice
+t := make([]Book, len(s)) // new slice with len(s) zero values
+n := copy(t, s)           // copy min(len(t), len(s)) elements; returns n
+part := s[1:3]            // elements 1 and 2; shares s's backing array
+```
+
+- A slice is a small header: a pointer to a **backing array**, a length `len(s)` and a capacity `cap(s)`.
+- Slicing and assigning share the backing array, so a change through one slice shows through the other. Use `make` plus `copy` when the caller must not affect yours.
+- `append` writes into spare capacity when there is some, and otherwise allocates a bigger array. Always assign its result: `s = append(s, x)`.
+- **Remove element `i`, keeping order:** `s = append(s[:i], s[i+1:]...)`. It shifts later elements left in the same array: `len` drops by one, `cap` stays.
+- When you know the final length, allocate once with `make([]T, n)` and assign by index, instead of appending in a loop.
+- A nil slice and an empty slice both have `len` 0. Check emptiness with `len(s) == 0`, not `s == nil`.
+
+### Pointers and range
+
+```go
+for i, b := range books { ... } // b is a COPY of books[i]
+p := &books[i]                  // pointer to the stored element
+p.Copies--                      // changes books[i]
+```
+
+- Changing `b` inside a `range` loop does not change the slice. Use the index: `books[i].Copies--` or `p := &books[i]`.
+- `&b` points to the loop's copy, not into the slice.
+- A pointer into a slice stays valid until the slice reallocates on `append`; after that it points to the old array.
+- `(*Book)(nil)` is a valid value of type `*Book`; return `nil, false` when nothing is found.
+
+### Functions
+
+```go
+func Find(title string) (*Book, bool)             // multiple results
+func Busiest() (month, count int) { ...; return } // named results
+func TotalCopies(books ...Book) int               // variadic: books is a []Book
+TotalCopies(b1, b2)                               // call with values
+TotalCopies(all...)                               // or spread a slice
+```
+
+- Functions are values. A function type looks like `func(Book) bool`, and you can pass, store and return one.
+- A **function literal** is an anonymous function: `func(b Book) bool { return b.Year < 2000 }`.
+- A **closure** is a function literal that uses variables from the scope around it. It keeps them alive after that scope returns:
+
+```go
+func PublishedBefore(year int) func(Book) bool {
+	return func(b Book) bool { return b.Year < year } // remembers year
+}
+```
+
+- **Higher-order functions** take or return functions, such as `Filter(books, keep func(Book) bool)` or `sort.SliceStable(s, less)`.
+
+### Sorting
+
+```go
+sort.SliceStable(s, func(i, j int) bool { return s[i].Year < s[j].Year })
+```
+
+- `less(i, j)` reports whether element `i` should come before element `j`. The function sorts `s` in place.
+- `SliceStable` keeps equal elements in their original order; `sort.Slice` might not.
+- Newer alternative (Go 1.21+): `slices.SortStableFunc(s, func(a, b Book) int { return cmp.Compare(a.Year, b.Year) })`.
+
+### Formatting
+
+- `fmt.Sprintf` returns a formatted string: `%s` string, `%d` integer, `%v` any value, `%+v` struct with field names.
+- `fmt.Println` adds spaces between values and a newline.
+
+### Testing
+
+- `go test ./practice/01-library` runs every `func TestXxx(t *testing.T)` in the folder's `_test.go` files.
+- `-run Task5` runs only tests whose names match; `-v` prints each test and its logs.
+- In a test, `t.Errorf` reports a failure and continues; `t.Fatalf` stops that test.
 
 ## Expected output
 
