@@ -1,9 +1,9 @@
 package main
 
 import (
-	"sort"
 	"errors"
 	"slices"
+	"sort"
 )
 
 // ErrNotFound is returned when no book has the given title.
@@ -12,7 +12,7 @@ var ErrNotFound = errors.New("book not found")
 // Library holds books in a slice, and counts how many arrived each month.
 type Library struct {
 	Name  string
-	books []Book	// This is slices because no size specified
+	books []Book // This is slices because no size specified
 	added MonthlyCounts
 }
 
@@ -30,15 +30,15 @@ func NewLibrary(name string) *Library {
 //   - Record len(books) in l.added for that month. Return its error, if any,
 //     before adding anything.
 //   - Append all the books to l.books in one append call.
-func (l *Library) Add(month int, books ...Book) error {	//we could do books []Book too, meaning slice
+func (l *Library) Add(month int, books ...Book) error { //we could do books []Book too, meaning slice
 	/*
-	err := l.added.Record(month, len(books))
-	if err != nil {
-		return err;
-	}
+		err := l.added.Record(month, len(books))
+		if err != nil {
+			return err;
+		}
 	*/
 	//better convention to keep err scoped to if
-	if err := l.added.Record(month, len(books)); err != nil {	//assign and check combined
+	if err := l.added.Record(month, len(books)); err != nil { //assign and check combined
 		return err
 	}
 
@@ -72,11 +72,11 @@ func (l *Library) Books() []Book {
 // Think about why.
 func (l *Library) Find(title string) (*Book, bool) {
 	/*
-	for _,v := range l.books {
-		if title == v.Title {
-			return v, true
+		for _,v := range l.books {
+			if title == v.Title {
+				return v, true
+			}
 		}
-	} 
 	*/
 	/* Lesson:
 	The main habit: if you need to change an element or point to it, loop by index. Use the value from range only for reading.
@@ -112,7 +112,7 @@ func (l *Library) Remove(title string) error {
 	for i := range l.books {
 		if l.books[i].Title == title {
 			//l.books = append(l.books[:i], l.books[i+1:]...)
-			l.books = slices.Delete(l.books, i, i+1)   // removes index i up to, not including, i+1
+			l.books = slices.Delete(l.books, i, i+1) // removes index i up to, not including, i+1
 			return nil
 		}
 	}

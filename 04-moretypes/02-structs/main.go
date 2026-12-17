@@ -10,8 +10,8 @@ type Vertex struct {
 func main() {
 	fmt.Println(Vertex{1, 2})
 
-		fmt.Println(Vertex{1, 2})
-	var v = Vertex{3,4}
+	fmt.Println(Vertex{1, 2})
+	var v = Vertex{3, 4}
 	fmt.Println(v.X)
 	fmt.Println(v)
 	v.Y = 5

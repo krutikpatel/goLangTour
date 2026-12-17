@@ -35,12 +35,12 @@ func (m *MonthlyCounts) Record(month, n int) error {
 func (m MonthlyCounts) Total() int {
 	var ret int
 	/*
-	for i:=0;i<12;i++ {
-		ret+=m[i]
-	}
+		for i:=0;i<12;i++ {
+			ret+=m[i]
+		}
 	*/
-	for _,v := range m {
-		ret+=v
+	for _, v := range m {
+		ret += v
 	}
 	return ret
 }
@@ -49,7 +49,7 @@ func (m MonthlyCounts) Total() int {
 // count. On a tie the earlier month wins. All zeros returns (1, 0).
 //
 // TODO (task 9)
-func (m MonthlyCounts) Busiest() (month, count int) {	// return vars are declared already, so just use them
+func (m MonthlyCounts) Busiest() (month, count int) { // return vars are declared already, so just use them
 	month, count = 1, 0
 	for i, n := range m {
 		if n > count {
@@ -66,7 +66,7 @@ func (m MonthlyCounts) Busiest() (month, count int) {	// return vars are declare
 // TODO (task 10)
 func Filter(books []Book, keep func(Book) bool) []Book {
 	var filteredbooks []Book
-	for _,b := range books {
+	for _, b := range books {
 		if keep(b) {
 			filteredbooks = append(filteredbooks, b)
 		}
@@ -81,7 +81,7 @@ func Filter(books []Book, keep func(Book) bool) []Book {
 func Map(books []Book, f func(Book) string) []string {
 	// var ret [len(books)]string // won't compile. An array's size must be a constant known at compile time, and len(books) is only known when the program runs.
 	ret := make([]string, len(books)) //create slice of same length, not array
-	for i,b := range books {
+	for i, b := range books {
 		ret[i] = f(b)
 	}
 	return ret
@@ -105,7 +105,7 @@ func PublishedBefore(year int) func(Book) bool {
 // TotalCopies(books...).
 func TotalCopies(books ...Book) int {
 	total := 0
-	for _, b := range books { 	//Lesson : iterating over ...Book
+	for _, b := range books { //Lesson : iterating over ...Book
 		total += b.Copies
 	}
 	return total
