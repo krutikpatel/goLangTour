@@ -151,6 +151,12 @@ Go provides concurrency constructions as part of the core language. This lesson 
 8. [sync.Mutex](07-concurrency/08-mutex-counter/) · `go run ./07-concurrency/08-mutex-counter`
 9. [Exercise: Web Crawler](07-concurrency/09-exercise-web-crawler/) · `go run ./07-concurrency/09-exercise-web-crawler`
 
+## Practice
+
+Bigger exercises that combine several tour topics, each spread over a few files with tests to check your work.
+
+1. [Library inventory](practice/01-library/) (arrays, slices, structs, functions) · `go test ./practice/01-library`
+
 ## Credits and license
 
 The lesson text and code come from A Tour of Go, part of [golang/website](https://github.com/golang/website/tree/master/_content/tour), copyright 2009 The Go Authors, used under the BSD 3-clause license in [LICENSE](LICENSE). This repo reorganizes it into one folder per lesson; the only code changes are removed build tags and the small stubs described above so that everything compiles. This repo is not affiliated with or endorsed by the Go project.
