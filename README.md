@@ -156,6 +156,7 @@ Go provides concurrency constructions as part of the core language. This lesson 
 Bigger exercises that combine several tour topics, each spread over a few files with tests to check your work.
 
 1. [Library inventory](practice/01-library/) (arrays, slices, structs, functions) · `go test ./practice/01-library`
+2. [Payment processor](practice/02-payments/) (methods, interfaces, errors, maps) · `go test ./practice/02-payments`
 
 ## Credits and license
 
