@@ -19,7 +19,7 @@ type Author struct {
 // Author is embedded, so its fields are promoted: for a Book b you can
 // write b.Name instead of b.Author.Name.
 type Book struct {
-	Author			// embedded: field name is Author, type is Author. Advantage is , just access its fields using b.Name rather than b.Author.Name
+	Author // embedded: field name is Author, type is Author. Advantage is , just access its fields using b.Name rather than b.Author.Name
 	Title  string
 	Year   int
 	Copies int
@@ -48,7 +48,7 @@ func NewBook(title string, author Author, year, copies int) (Book, error) {
 //
 // TODO (task 2)
 func (b Book) String() string {
-	//return b.Title + " (" + b.Year + ") by " + b.Name 
+	//return b.Title + " (" + b.Year + ") by " + b.Name
 	return fmt.Sprintf("%s (%d) by %s", b.Title, b.Year, b.Name)
 }
 

@@ -7,7 +7,9 @@ import (
 )
 
 // Run with: go test ./practice/01-library
-// Run one task's tests with, for example: go test ./practice/01-library -run Task4 -v
+// Run one task's tests with, for example: go test ./practice/01-library -run Task5 -v
+//
+// Each TestTaskN uses only code from tasks 1 to N, so you can work in order.
 
 var (
 	pike = Author{Name: "Rob Pike", Country: "Canada"}
@@ -89,90 +91,7 @@ func TestTask3CheckoutReturn(t *testing.T) {
 	}
 }
 
-func TestTask4AddLen(t *testing.T) {
-	lib := newTestLibrary(t)
-	if lib.Len() != 3 {
-		t.Errorf("Len = %d, want 3", lib.Len())
-	}
-	if err := lib.Add(13, Book{Title: "Bad month"}); err == nil {
-		t.Error("Add with month 13: want an error, got nil")
-	}
-	if lib.Len() != 3 {
-		t.Errorf("after a failed Add, Len = %d, want 3", lib.Len())
-	}
-	// Adding a whole slice with "..."
-	more := []Book{{Title: "A"}, {Title: "B"}}
-	if err := lib.Add(2, more...); err != nil {
-		t.Fatalf("Add(more...): %v", err)
-	}
-	if lib.Len() != 5 {
-		t.Errorf("Len = %d, want 5", lib.Len())
-	}
-}
-
-func TestTask5BooksReturnsCopy(t *testing.T) {
-	lib := newTestLibrary(t)
-	got := lib.Books()
-	if want := []string{"The Hobbit", "Go", "The Silmarillion"}; !reflect.DeepEqual(titles(got), want) {
-		t.Fatalf("Books titles = %v, want %v", titles(got), want)
-	}
-	got[0].Title = "Changed"
-	if lib.Books()[0].Title != "The Hobbit" {
-		t.Error("changing the slice from Books changed the library: return a copy")
-	}
-}
-
-func TestTask6Find(t *testing.T) {
-	lib := newTestLibrary(t)
-	b, ok := lib.Find("The Hobbit")
-	if !ok || b == nil {
-		t.Fatal(`Find("The Hobbit"): not found`)
-	}
-	if err := b.Checkout(); err != nil {
-		t.Fatalf("Checkout: %v", err)
-	}
-	if again, _ := lib.Find("The Hobbit"); again.Copies != 1 {
-		t.Errorf("Copies in library = %d, want 1: Find must point into the library's slice", again.Copies)
-	}
-	if _, ok := lib.Find("Missing"); ok {
-		t.Error(`Find("Missing"): want false`)
-	}
-
-	got := titles(lib.FindByAuthor("J.R.R. Tolkien"))
-	if want := []string{"The Hobbit", "The Silmarillion"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("FindByAuthor = %v, want %v", got, want)
-	}
-	if got := lib.FindByAuthor("Nobody"); len(got) != 0 {
-		t.Errorf("FindByAuthor(Nobody) = %v, want empty", got)
-	}
-}
-
-func TestTask7Remove(t *testing.T) {
-	lib := newTestLibrary(t)
-	if err := lib.Remove("Go"); err != nil {
-		t.Fatalf("Remove: %v", err)
-	}
-	if want := []string{"The Hobbit", "The Silmarillion"}; !reflect.DeepEqual(titles(lib.Books()), want) {
-		t.Errorf("after Remove, titles = %v, want %v", titles(lib.Books()), want)
-	}
-	if err := lib.Remove("Go"); !errors.Is(err, ErrNotFound) {
-		t.Errorf("removing twice: got %v, want ErrNotFound", err)
-	}
-}
-
-func TestTask8SortByYear(t *testing.T) {
-	lib := newTestLibrary(t)
-	if err := lib.Add(6, Book{Title: "Same Year", Year: 1937}); err != nil {
-		t.Fatalf("Add: %v", err)
-	}
-	lib.SortByYear()
-	want := []string{"The Hobbit", "Same Year", "The Silmarillion", "Go"}
-	if got := titles(lib.Books()); !reflect.DeepEqual(got, want) {
-		t.Errorf("sorted titles = %v, want %v", got, want)
-	}
-}
-
-func TestTask9MonthlyCounts(t *testing.T) {
+func TestTask4MonthlyCounts(t *testing.T) {
 	var m MonthlyCounts
 	if err := m.Record(3, 2); err != nil {
 		t.Fatalf("Record: %v", err)
@@ -205,11 +124,92 @@ func TestTask9MonthlyCounts(t *testing.T) {
 	if m[0] != 0 {
 		t.Error("changing a copy changed the original")
 	}
+}
 
+func TestTask5AddLen(t *testing.T) {
 	lib := newTestLibrary(t)
-	stats := lib.Stats()
-	if stats[0] != 2 || stats[4] != 1 || stats.Total() != 3 {
+	if lib.Len() != 3 {
+		t.Errorf("Len = %d, want 3", lib.Len())
+	}
+	// Add records arrivals with MonthlyCounts from task 4.
+	if stats := lib.Stats(); stats[0] != 2 || stats[4] != 1 || stats.Total() != 3 {
 		t.Errorf("library stats = %v, want 2 in January and 1 in May", stats)
+	}
+	if err := lib.Add(13, Book{Title: "Bad month"}); err == nil {
+		t.Error("Add with month 13: want an error, got nil")
+	}
+	if lib.Len() != 3 {
+		t.Errorf("after a failed Add, Len = %d, want 3", lib.Len())
+	}
+	// Adding a whole slice with "..."
+	more := []Book{{Title: "A"}, {Title: "B"}}
+	if err := lib.Add(2, more...); err != nil {
+		t.Fatalf("Add(more...): %v", err)
+	}
+	if lib.Len() != 5 {
+		t.Errorf("Len = %d, want 5", lib.Len())
+	}
+}
+
+func TestTask6BooksReturnsCopy(t *testing.T) {
+	lib := newTestLibrary(t)
+	got := lib.Books()
+	if want := []string{"The Hobbit", "Go", "The Silmarillion"}; !reflect.DeepEqual(titles(got), want) {
+		t.Fatalf("Books titles = %v, want %v", titles(got), want)
+	}
+	got[0].Title = "Changed"
+	if lib.Books()[0].Title != "The Hobbit" {
+		t.Error("changing the slice from Books changed the library: return a copy")
+	}
+}
+
+func TestTask7Find(t *testing.T) {
+	lib := newTestLibrary(t)
+	b, ok := lib.Find("The Hobbit")
+	if !ok || b == nil {
+		t.Fatal(`Find("The Hobbit"): not found`)
+	}
+	if err := b.Checkout(); err != nil {
+		t.Fatalf("Checkout: %v", err)
+	}
+	if again, _ := lib.Find("The Hobbit"); again.Copies != 1 {
+		t.Errorf("Copies in library = %d, want 1: Find must point into the library's slice", again.Copies)
+	}
+	if _, ok := lib.Find("Missing"); ok {
+		t.Error(`Find("Missing"): want false`)
+	}
+
+	got := titles(lib.FindByAuthor("J.R.R. Tolkien"))
+	if want := []string{"The Hobbit", "The Silmarillion"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("FindByAuthor = %v, want %v", got, want)
+	}
+	if got := lib.FindByAuthor("Nobody"); len(got) != 0 {
+		t.Errorf("FindByAuthor(Nobody) = %v, want empty", got)
+	}
+}
+
+func TestTask8Remove(t *testing.T) {
+	lib := newTestLibrary(t)
+	if err := lib.Remove("Go"); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if want := []string{"The Hobbit", "The Silmarillion"}; !reflect.DeepEqual(titles(lib.Books()), want) {
+		t.Errorf("after Remove, titles = %v, want %v", titles(lib.Books()), want)
+	}
+	if err := lib.Remove("Go"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("removing twice: got %v, want ErrNotFound", err)
+	}
+}
+
+func TestTask9SortByYear(t *testing.T) {
+	lib := newTestLibrary(t)
+	if err := lib.Add(6, Book{Title: "Same Year", Year: 1937}); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	lib.SortByYear()
+	want := []string{"The Hobbit", "Same Year", "The Silmarillion", "Go"}
+	if got := titles(lib.Books()); !reflect.DeepEqual(got, want) {
+		t.Errorf("sorted titles = %v, want %v", got, want)
 	}
 }
 
