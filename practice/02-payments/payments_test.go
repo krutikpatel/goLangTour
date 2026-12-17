@@ -282,8 +282,9 @@ func TestTask9Refund(t *testing.T) {
 	if err := p.Refund(42); !errors.Is(err, ErrUnknownTransaction) {
 		t.Errorf("Refund(42): error = %v, want ErrUnknownTransaction", err)
 	}
-	if h := p.History(); len(h) == 3 && (!h[0].Refunded || h[1].Refunded) {
-		t.Errorf("only #1 should be marked refunded, history = %+v", h)
+	// The failed refunds must not mark #2 as refunded.
+	if err := p.Refund(2); !errors.Is(err, ErrNotRefundable) {
+		t.Errorf("second Refund(2): error = %v, want ErrNotRefundable (not ErrAlreadyRefunded)", err)
 	}
 }
 
