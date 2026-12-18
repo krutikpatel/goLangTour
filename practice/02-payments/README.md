@@ -19,16 +19,243 @@ All files are in `package main`, so they can use each other's types and function
 
 ## Learning objectives
 
-By the end of this exercise you will be able to:
+By the end of this exercise you will be able to do each of the things below. Every objective has a short explanation and a small example to revise from. The examples use their own little types (temperatures, batteries, shapes), so they show the idea without giving away the tasks.
 
-- **Methods:** declare methods on a struct and on a named non-struct type (`type Amount int64`), and call them through values, pointers and interfaces.
-- **Value vs pointer receivers:** pick a pointer receiver when a method changes its receiver, explain why `Card` with a value receiver would never run out of money, and explain why only `*Card` (not `Card`) then implements an interface.
-- **Interfaces:** define an interface, satisfy it implicitly with no `implements` keyword, store different concrete types in one `map` or slice of interface type, and check implementation at compile time with `var _ I = (*T)(nil)`.
-- **Small interfaces:** design one-method interfaces (`Refunder`, `Balancer`), combine them by embedding, and use the standard ones: `fmt.Stringer`, `error` and `io.Writer`.
-- **Type assertions and switches:** ask whether a value has extra behaviour with `v, ok := m.(Refunder)`, and read type-specific fields with `switch v := m.(type)`, including the `nil` case.
-- **Errors as values:** return sentinel errors, write a custom error type that carries data, wrap errors with `fmt.Errorf("...%w", err)`, and unwrap them with `errors.Is` and `errors.As`.
-- **Nil interfaces:** tell a nil interface value from one that holds a nil pointer.
-- **Maps and slices:** make a map before writing to it, use the comma-ok form, sort map keys for stable output, sum into a map, and return a copy of a slice.
+### 1. Methods
+
+Declare methods on a struct and on a named non-struct type (`type Amount int64`), and call them through values, pointers and interfaces.
+
+A method is a function with a receiver before its name. Any named type declared in your package can have methods, not only structs.
+
+```go
+type Celsius float64 // named type, underlying type float64
+
+func (c Celsius) Fahrenheit() float64 { return float64(c)*9/5 + 32 }
+
+type Room struct {
+	Name string
+	Temp Celsius
+}
+
+func (r Room) Describe() string {
+	return fmt.Sprintf("%s: %.1f°F", r.Name, r.Temp.Fahrenheit())
+}
+
+c := Celsius(20)
+c.Fahrenheit() // 68, called on a value
+
+r := &Room{"Office", 21}
+r.Describe()   // "Office: 69.8°F", called through a pointer: Go writes (*r).Describe()
+```
+
+Remember: convert between a named type and its underlying type explicitly, as in `float64(c)` and `Celsius(20)`.
+
+### 2. Value vs pointer receivers
+
+Pick a pointer receiver when a method changes its receiver, explain why `Card` with a value receiver would never run out of money, and explain why only `*Card` (not `Card`) then implements an interface.
+
+A value receiver gets a **copy**, so any change it makes is lost when the method returns. A pointer receiver changes the caller's value. Methods with a pointer receiver belong only to the pointer type's method set.
+
+```go
+type Battery struct{ charge int }
+
+func (b Battery) DrainCopy()  { b.charge -= 10 } // changes a copy: lost on return
+func (b *Battery) Drain()     { b.charge -= 10 } // changes the original
+
+b := Battery{charge: 100}
+b.DrainCopy()
+fmt.Println(b.charge) // 100: nothing happened
+b.Drain()
+fmt.Println(b.charge) // 90
+
+type Drainer interface{ Drain() }
+
+var d Drainer = &b // ok: *Battery has Drain
+// var d Drainer = b  // compile error: Battery does not implement Drainer
+//                    // (method Drain has pointer receiver)
+```
+
+Remember: value-receiver methods belong to `T` and `*T`; pointer-receiver methods belong only to `*T`.
+
+### 3. Interfaces
+
+Define an interface, satisfy it implicitly with no `implements` keyword, store different concrete types in one `map` or slice of interface type, and check implementation at compile time with `var _ I = (*T)(nil)`.
+
+An interface lists method signatures. Any type that has those methods implements it, with no declaration. One interface-typed slice or map can hold many concrete types.
+
+```go
+type Shape interface {
+	Area() float64
+}
+
+type Square struct{ Side float64 }
+type Circle struct{ R float64 }
+
+func (s Square) Area() float64  { return s.Side * s.Side }
+func (c *Circle) Area() float64 { return 3.14 * c.R * c.R }
+
+// Compile-time checks: the build fails if a method is missing.
+var _ Shape = Square{}
+var _ Shape = (*Circle)(nil)
+
+shapes := map[string]Shape{
+	"tile":  Square{2},
+	"plate": &Circle{1},
+}
+for name, s := range shapes {
+	fmt.Println(name, s.Area()) // calls the right Area for each type
+}
+```
+
+Remember: there is no `implements` keyword; having the methods is enough.
+
+### 4. Small interfaces
+
+Design one-method interfaces (`Refunder`, `Balancer`), combine them by embedding, and use the standard ones: `fmt.Stringer`, `error` and `io.Writer`.
+
+Idiomatic Go interfaces are small, often one method, named after the method plus `-er`. Bigger interfaces are built by embedding small ones.
+
+```go
+type Opener interface{ Open() error }
+type Closer interface{ Close() error }
+
+type OpenCloser interface { // needs both methods
+	Opener
+	Closer
+}
+
+// fmt.Stringer: fmt uses String() when printing.
+type Level int
+
+func (l Level) String() string { return fmt.Sprintf("level-%d", int(l)) } // int(l), not l, or it recurses
+fmt.Println(Level(3)) // level-3
+
+// io.Writer: write to the screen, a file or a buffer, without knowing which.
+func greet(w io.Writer, name string) {
+	fmt.Fprintf(w, "hello, %s\n", name)
+}
+greet(os.Stdout, "Ann") // prints to the terminal
+var sb strings.Builder
+greet(&sb, "Bo")        // sb.String() == "hello, Bo\n"
+```
+
+Remember: accept the smallest interface your function needs.
+
+### 5. Type assertions and type switches
+
+Ask whether a value has extra behaviour with `v, ok := m.(Refunder)`, and read type-specific fields with `switch v := m.(type)`, including the `nil` case.
+
+A type assertion asks "what is really inside this interface?" or "does it also implement this other interface?". A type switch checks several types in turn, and inside each case `v` has that case's type.
+
+```go
+var s Shape = &Circle{R: 2}
+
+c, ok := s.(*Circle) // ok == true, c is a *Circle
+_, ok = s.(Square)   // ok == false, no panic with the comma-ok form
+
+type Namer interface{ Name() string }
+if n, ok := s.(Namer); ok { // does s ALSO have Name()?
+	fmt.Println(n.Name())
+}
+
+func kind(s Shape) string {
+	switch v := s.(type) {
+	case Square:
+		return fmt.Sprintf("square, side %.0f", v.Side) // v is a Square
+	case *Circle:
+		return fmt.Sprintf("circle, radius %.0f", v.R) // v is a *Circle
+	case nil:
+		return "no shape" // s itself is nil
+	default:
+		return "unknown" // v is still a Shape
+	}
+}
+```
+
+Remember: `x := s.(T)` without `ok` panics when the type is wrong; use the comma-ok form when unsure.
+
+### 6. Errors as values
+
+Return sentinel errors, write a custom error type that carries data, wrap errors with `fmt.Errorf("...%w", err)`, and unwrap them with `errors.Is` and `errors.As`.
+
+`error` is an interface with one method, `Error() string`. A **sentinel** is a fixed error value you compare against. A **custom error type** carries extra data. **Wrapping** adds context while keeping the original error findable.
+
+```go
+var ErrNotFound = errors.New("not found") // sentinel
+
+type TooLongError struct{ Max, Got int } // custom type with data
+
+func (e *TooLongError) Error() string {
+	return fmt.Sprintf("too long: max %d, got %d", e.Max, e.Got)
+}
+
+func save(name string) error {
+	if len(name) > 5 {
+		return &TooLongError{Max: 5, Got: len(name)}
+	}
+	return ErrNotFound
+}
+
+err := fmt.Errorf("save %q: %w", "gopher-go", save("gopher-go")) // %w wraps
+fmt.Println(err) // save "gopher-go": too long: max 5, got 9
+
+var tl *TooLongError
+if errors.As(err, &tl) { // finds the *TooLongError inside the wrap
+	fmt.Println(tl.Max) // 5
+}
+
+err = fmt.Errorf("lookup: %w", save("ann"))
+errors.Is(err, ErrNotFound) // true, even though it is wrapped
+```
+
+Remember: use `%w` (not `%v`) to wrap, `errors.Is` for sentinels, `errors.As` for error types.
+
+### 7. Nil interfaces
+
+Tell a nil interface value from one that holds a nil pointer.
+
+An interface value has two parts: a type and a value. It is `nil` only when **both** are empty. Putting a nil pointer into it sets the type, so it is no longer `nil`.
+
+```go
+var s Shape        // (type: none, value: none)
+fmt.Println(s == nil) // true
+
+var c *Circle      // a nil pointer
+s = c              // (type: *Circle, value: nil)
+fmt.Println(s == nil) // false: the interface has a type
+// s.Area()        // panics: Area reads c.R through a nil pointer
+```
+
+Remember: a check like `if s == nil` does not catch an interface holding a nil pointer.
+
+### 8. Maps and slices
+
+Make a map before writing to it, use the comma-ok form, sort map keys for stable output, sum into a map, and return a copy of a slice.
+
+A nil map can be read but not written. Reading a missing key gives the zero value; the comma-ok form tells you whether the key was there. Map iteration order is random, so sort the keys when output must be stable.
+
+```go
+var broken map[string]int
+// broken["a"] = 1           // panic: assignment to entry in nil map
+
+stock := make(map[string]int) // ready to write
+stock["apple"] += 3           // missing key reads as 0, so this is 3
+stock["pear"] = 1
+
+n, ok := stock["kiwi"]        // n == 0, ok == false: not there
+
+keys := make([]string, 0, len(stock))
+for k := range stock {
+	keys = append(keys, k)
+}
+sort.Strings(keys)            // [apple pear], same order every run
+
+log := []string{"a", "b"}
+out := make([]string, len(log))
+copy(out, log)                // callers can change out without touching log
+```
+
+Remember: `make` a map before writing, and never rely on map iteration order.
 
 ## How to work
 
