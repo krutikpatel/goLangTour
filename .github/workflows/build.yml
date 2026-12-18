@@ -14,7 +14,15 @@ jobs:
           go-version: stable
       - name: gofmt
         run: test -z "$(gofmt -l .)"
+      # Write-it-yourself exercises start as empty files (no func main, and
+      # tests that reference types you have not written yet), so they are
+      # left out of build and vet. Add new ones to WIY as a regex alternative
+      # (a|b); take one out once it is solved so CI checks it again.
+      - name: list packages
+        run: |
+          WIY='/practice/03-shapes$'
+          go list ./... | grep -Ev "$WIY" > /tmp/pkgs
       - name: build
-        run: go build ./...
+        run: go build $(cat /tmp/pkgs)
       - name: vet
-        run: go vet ./...
+        run: go vet $(cat /tmp/pkgs)
