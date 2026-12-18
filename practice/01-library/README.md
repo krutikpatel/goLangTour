@@ -16,14 +16,205 @@ All files are in `package main`, so they can use each other's types and function
 
 ## Learning objectives
 
-By the end of this exercise you will be able to:
+By the end of this exercise you will be able to do each of the things below. Every objective has a short explanation and a small example to revise from. The examples use their own little types (scores, players, tasks), so they show the idea without giving away the tasks.
 
-- **Arrays:** declare a fixed-size array type (`[12]int`), index and range over it, and explain why assigning or returning an array copies it.
-- **Slices:** grow a slice with `append` (including `append(s, other...)`), return a safe copy with `make` and `copy`, remove an element with `append(s[:i], s[i+1:]...)`, and explain how `len`, `cap` and a shared backing array behave.
-- **Pointers into slices:** return `&s[i]` so callers can change the stored element, and explain why a pointer to a `range` variable does not work.
-- **Structs:** build structs with literals, embed one struct in another and use its promoted fields, and choose between value and pointer receivers.
-- **Functions:** return multiple values including an `error`, write variadic functions, pass functions as arguments (`Filter`, `Map`, `sort.SliceStable`), and return closures that capture variables.
-- **Code organisation:** split one package across several files and check your work with `go test`.
+### 1. Arrays
+
+Declare a fixed-size array type (`[12]int`), index and range over it, and explain why assigning or returning an array copies it.
+
+The length is part of an array's type: `[3]int` and `[4]int` are different types. An array is a **value**, so `b := a` copies every element, and so does passing it to a function or a value receiver.
+
+```go
+type Week [7]int // hours worked, Monday to Sunday
+
+var w Week    // all 7 entries start at 0
+w[0] = 8      // index from 0 to len(w)-1
+w[4] = 6
+
+for day, hours := range w {
+	fmt.Println(day, hours) // 0 8, 1 0, ... 4 6, ...
+}
+
+copyOfW := w      // copies all 7 numbers
+copyOfW[0] = 99
+fmt.Println(w[0]) // 8: the original did not change
+
+func (w *Week) Add(day, hours int) { w[day] += hours } // pointer receiver: changes the original
+```
+
+Remember: to change an array inside a method, use a pointer receiver.
+
+### 2. Slices
+
+Grow a slice with `append` (including `append(s, other...)`), return a safe copy with `make` and `copy`, remove an element with `append(s[:i], s[i+1:]...)`, and explain how `len`, `cap` and a shared backing array behave.
+
+A slice is a small header: a pointer to a backing array, a length and a capacity. Slicing or assigning a slice shares that array, so a change through one slice shows through the other.
+
+```go
+var scores []int                  // nil slice: len 0, cap 0, ready to use
+scores = append(scores, 10, 20)   // [10 20]
+more := []int{30, 40}
+scores = append(scores, more...)  // [10 20 30 40]: "..." spreads a slice
+
+alias := scores                   // shares the backing array
+alias[0] = 99
+fmt.Println(scores[0])            // 99: same array
+
+safe := make([]int, len(scores))  // new array of the same length
+copy(safe, scores)                // copy the elements across
+safe[0] = 1
+fmt.Println(scores[0])            // still 99: safe has its own array
+
+i := 1
+scores = append(scores[:i], scores[i+1:]...) // remove index 1, keep order
+fmt.Println(scores, len(scores), cap(scores)) // [99 30 40] 3 4
+```
+
+Remember: always assign the result of `append`, and removing an element lowers `len` but not `cap`.
+
+### 3. Pointers into slices
+
+Return `&s[i]` so callers can change the stored element, and explain why a pointer to a `range` variable does not work.
+
+The `range` variable is a **copy** of the element. A pointer to it points at the copy, not into the slice. Take the address of the slice element itself.
+
+```go
+type Player struct {
+	Name  string
+	Score int
+}
+
+players := []Player{{"Ann", 1}, {"Bo", 2}}
+
+for _, p := range players {
+	p.Score++ // changes the copy only
+}
+fmt.Println(players[0].Score) // 1
+
+for i := range players {
+	players[i].Score++ // changes the stored element
+}
+fmt.Println(players[0].Score) // 2
+
+func findPlayer(ps []Player, name string) (*Player, bool) {
+	for i := range ps {
+		if ps[i].Name == name {
+			return &ps[i], true // points into the slice
+		}
+	}
+	return nil, false
+}
+
+if p, ok := findPlayer(players, "Bo"); ok {
+	p.Score = 100 // players[1].Score is now 100
+}
+```
+
+Remember: `&s[i]` reaches the slice; `&v` from `range` does not.
+
+### 4. Structs
+
+Build structs with literals, embed one struct in another and use its promoted fields, and choose between value and pointer receivers.
+
+A struct literal names its fields; fields you leave out get their zero value. An embedded struct's fields and methods are **promoted**, so you can use them as if they were declared on the outer struct.
+
+```go
+type Address struct {
+	City string
+}
+
+type Shop struct {
+	Address        // embedded: no field name, just the type
+	Name    string
+	Visits  int
+}
+
+s := Shop{Address: Address{City: "Pune"}, Name: "Corner"} // Visits is 0
+fmt.Println(s.City) // "Pune": promoted from s.Address.City
+
+func (s Shop) Label() string { return s.Name + " in " + s.City } // value receiver: reads a copy
+func (s *Shop) Visit()       { s.Visits++ }                      // pointer receiver: changes s
+
+s.Visit()             // Go writes (&s).Visit() for you
+fmt.Println(s.Visits) // 1
+```
+
+Remember: use a pointer receiver when the method must change the struct; a value receiver for small, read-only methods.
+
+### 5. Functions
+
+Return multiple values including an `error`, write variadic functions, pass functions as arguments (`Filter`, `Map`, `sort.SliceStable`), and return closures that capture variables.
+
+Functions in Go can return several results, take any number of arguments of one type, and are values you can pass around and return.
+
+```go
+// Multiple results: the error comes last, nil means success.
+func divide(a, b int) (int, error) {
+	if b == 0 {
+		return 0, errors.New("divide by zero")
+	}
+	return a / b, nil
+}
+
+// Variadic: nums is a []int inside the function.
+func largest(nums ...int) int {
+	best := 0
+	for i, n := range nums {
+		if i == 0 || n > best {
+			best = n
+		}
+	}
+	return best
+}
+largest(4, 9, 2)        // 9
+largest([]int{7, 3}...) // 7: spread a slice with "..."
+
+// A function as an argument: f can be any func(int) int.
+func applyTwice(n int, f func(int) int) int {
+	return f(f(n))
+}
+applyTwice(3, func(n int) int { return n * 10 }) // 300
+
+// A closure: the returned function keeps its own count between calls.
+func counter() func() int {
+	count := 0
+	return func() int {
+		count++
+		return count
+	}
+}
+next := counter()
+next() // 1
+next() // 2: count lived on after counter() returned
+
+// sort.SliceStable takes a "less" function literal.
+words := []string{"ccc", "a", "bb"}
+sort.SliceStable(words, func(i, j int) bool { return len(words[i]) < len(words[j]) })
+fmt.Println(words) // [a bb ccc]
+```
+
+Remember: a function type looks like `func(int) int`, and a closure keeps the variables it uses alive.
+
+### 6. Code organisation
+
+Split one package across several files and check your work with `go test`.
+
+Every `.go` file in a folder starts with the same `package` line, and the files see each other's names with no import. Tests live in `_test.go` files next to the code.
+
+```text
+practice/01-library/
+  book.go          package main   // type Book, NewBook
+  library.go       package main   // uses Book directly, no import
+  library_test.go  package main   // func TestTask1(t *testing.T) { ... }
+```
+
+```sh
+go test ./practice/01-library             # run every test in the folder
+go test ./practice/01-library -run Task3  # only tests whose name matches Task3
+go vet ./practice/01-library              # catch common mistakes
+```
+
+Remember: one folder is one package, and `-run` picks tests by name.
 
 ## Task sequence
 
