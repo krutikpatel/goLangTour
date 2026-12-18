@@ -157,6 +157,7 @@ Bigger exercises that combine several tour topics, each spread over a few files 
 
 1. [Library inventory](practice/01-library/) (arrays, slices, structs, functions) · `go test ./practice/01-library`
 2. [Payment processor](practice/02-payments/) (methods, interfaces, errors, maps) · `go test ./practice/02-payments`
+3. [Shapes, write it yourself](practice/03-shapes/) (structs, methods, interfaces; empty files, about 45 min) · `go test ./practice/03-shapes`
 
 ## Credits and license
 
