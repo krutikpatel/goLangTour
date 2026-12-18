@@ -1,5 +1,8 @@
 package main
 
+import (
+	"fmt"
+)
 // Amount is an amount of money in cents. Keeping cents in an integer avoids
 // the rounding errors of float64, where 0.1 + 0.2 != 0.3.
 //
@@ -22,7 +25,13 @@ func Dollars(dollars, cents int64) Amount {
 // Format the int64 parts instead: int64(a)/100 and int64(a)%100, with %02d
 // for the cents.
 func (a Amount) String() string {
-	return ""
+	sign := ""
+	n := int64(a)	//lesson: useful , avoid direct using a in String() method to prevent infinite recursion
+	if n < 0 {
+		sign = "-"
+		n = -n
+	}
+	return fmt.Sprintf("%s$%02d.%02d",sign, n/100, n%100)
 }
 
 // Split divides the amount into n parts that add up to exactly a, to split a
@@ -34,5 +43,17 @@ func (a Amount) String() string {
 // TODO (task 2): make a slice of length n, give every part a/n, then hand
 // out the a%n leftover cents one at a time from the front.
 func (a Amount) Split(n int) []Amount {
-	return nil
+	if n < 1 {
+		return nil
+	}
+	parts := make([]Amount, n)
+	share := a / Amount(n)
+	leftover := int(a % Amount(n))
+	for i := range parts {
+		parts[i] = share
+		if i < leftover {
+			parts[i]++
+		}
+	}
+	return parts
 }

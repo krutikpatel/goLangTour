@@ -1,9 +1,13 @@
 package main
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 // Sentinel errors. Compare against them with errors.Is, which also finds
 // them inside errors wrapped with fmt.Errorf("...%w...", err).
+// Errors which are like error constants. they dont need any details to print error msg
 var (
 	ErrInvalidAmount      = errors.New("amount must be positive")
 	ErrRefundTooLarge     = errors.New("refund is larger than the amount spent")
@@ -38,6 +42,15 @@ type InsufficientFundsError struct {
 // The receiver is a pointer, so *InsufficientFundsError implements error and
 // the plain struct value does not. So whenever you create one (you will in
 // task 4), return &InsufficientFundsError{...}, not InsufficientFundsError{...}.
+//
+// Lesson Note: why a pointer receiver when Error does not modify the struct?
+//   - Identity: errors.Is compares with ==. For pointers that means "the same
+//     error object"; for struct values it means "equal fields", so two
+//     separate failures with the same data would look identical.
+//   - Convention: the standard library does it too (*os.PathError,
+//     *json.SyntaxError), and errors.As targets are expected to be *T.
+//   - Consistency: if a type has any pointer-receiver method, give them all
+//     pointer receivers. Error types often grow an Unwrap method later.
 func (e *InsufficientFundsError) Error() string {
-	return ""
+	return fmt.Sprintf("%s: insufficient funds: need %s, have %s", e.Method, e.Need, e.Have)
 }

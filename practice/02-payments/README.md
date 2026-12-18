@@ -375,7 +375,45 @@ m.Pay(500)                          // calls (*Card).Pay
 - **Interface values** hold two things: a concrete type and a value of it. One `[]PaymentMethod` or `map[string]PaymentMethod` can hold `*Card`, `*GiftCard` and `Cash` together.
 - **Small interfaces** are idiomatic. Name a one-method interface after its method plus `-er`: `Refunder`, `Balancer`, `Stringer`, `Writer`.
 - **Embedding** combines interfaces: `type RefundableMethod interface { PaymentMethod; Refunder }` (written on separate lines) needs all three methods.
-- **Compile-time check:** `var _ PaymentMethod = (*Card)(nil)` costs nothing at run time and fails to build if `*Card` is missing a method. `_` is the blank identifier: the value is thrown away.
+- **Compile-time check:** `var _ PaymentMethod = (*Card)(nil)` costs nothing at run time and fails to build if `*Card` is missing a method. `_` is the blank identifier: the value is thrown away. See "Compile-time interface checks" below.
+
+#### Compile-time interface checks
+
+Look at the block at the top of `methods.go`:
+
+```go
+var (
+	_ RefundableMethod = (*Card)(nil)
+	_ PaymentMethod    = Cash{}
+)
+```
+
+Each line assigns a value of your type to a variable of the interface type. Go allows that only if the type has every method the interface needs, so a missing method or a wrong signature becomes a build error right next to the type.
+
+- `_` is the blank identifier: no variable is created, so nothing exists at run time.
+- `(*Card)(nil)` is a nil pointer converted to `*Card`. It is the cheapest value of that type: nothing is allocated.
+- Use the form that matches how the type is used. `(*Card)(nil)` checks the pointer type `*Card`, whose method set includes the pointer-receiver methods. `Cash{}` checks the value type `Cash`.
+
+**Why bother, if the compiler checks types anyway?** It only checks where a value is actually used as that interface. Because interfaces are satisfied implicitly, a typo such as `Refudn` instead of `Refund` still compiles. The error then shows up somewhere else, or never:
+
+```go
+if r, ok := m.(RefundableMethod); ok {
+	r.Refund(tx)
+} else {
+	return ErrNotRefundable   // a typo in Refund lands here, with no compile error
+}
+```
+
+A runtime type assertion like this one never produces a compile error. The check line is the safety net.
+
+| Add the check when | Skip it when |
+|---|---|
+| The interface is only tested at run time with `m.(T)` or a type switch (`RefundableMethod`, `Balancer` here) | The type is already passed or returned as that interface in the same package (`Register(NewCard(...))` forces `*Card` to be a `PaymentMethod`) |
+| You write a library and users will pass your type as an interface | A test already assigns the type to the interface |
+| The interface comes from another package (`fmt.Stringer`, `http.Handler`) and nothing in your package proves it | It is a small private type and the line adds clutter |
+| The type is wired up by reflection or a plugin system | |
+
+A good rule: add the line for any interface that nothing else checks at compile time.
 
 ### 4. Nil and interfaces
 
@@ -460,6 +498,25 @@ return &InsufficientFundsError{Need: 10, Have: 5}   // pointer, because Error ha
   ```
 
 - **Conventions:** error messages are lower case with no full stop, sentinel names start with `Err`, error types end with `Error`, and `error` is the last return value. On error, return the zero value for the other results (`Transaction{}`, `nil`, `0`).
+
+#### Note: pointer or value receiver for an error type?
+
+Pointer receivers are the common choice for struct error types. The standard library does it: `*fs.PathError`, `*net.OpError`, `*json.SyntaxError`, `*strconv.NumError`, `*url.Error`. Value receivers also appear, mostly for small value-like types such as `syscall.Errno` (an integer), and in application code for small immutable errors.
+
+Why pointers are the default for structs:
+
+- **Identity:** `errors.Is` compares with `==`. For pointers that means "the same error object". For struct values it means "all fields equal", so two separate failures with the same data would look identical.
+- **Convention:** `errors.As` targets are expected to look like `*T`.
+- **Consistency:** if a type has any pointer-receiver method, give them all pointer receivers. Error types often gain an `Unwrap` method later.
+- **Safety:** with a pointer receiver, only `*InsufficientFundsError` implements `error`. Returning the plain struct is a compile error, so you cannot do it by mistake.
+- **Cost:** a nil `*InsufficientFundsError` would panic inside `Error`. Never store a nil pointer of this type in an `error` variable (see lesson 4).
+
+Two points to remember:
+
+- **Return and match the same form.** `errors.As` matches the exact type. If you return `&InsufficientFundsError{...}`, the target must be `var ife *InsufficientFundsError`. A target of `var ife InsufficientFundsError` compiles but never matches, so `errors.As` quietly returns `false`.
+- **`errors.Is` suits sentinels, `errors.As` suits types with data.** `errors.Is(err, &InsufficientFundsError{...})` compares addresses, so it is almost never true. Use `errors.As` to read `Need` and `Have`.
+
+Default: a pointer receiver for struct error types. Use a value receiver only for a small, immutable error that you deliberately compare by value.
 
 ### 8. Maps
 

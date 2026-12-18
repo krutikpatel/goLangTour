@@ -1,6 +1,5 @@
 package main
 
-import "errors"
 
 // These lines check at compile time that each type implements the interfaces
 // it should, and cost nothing at run time. Try deleting Card's Refund method:
@@ -31,7 +30,7 @@ func NewCard(last4 string, limit Amount) *Card {
 //
 // TODO (task 4)
 func (c *Card) Name() string {
-	return ""
+	return "card *" + c.Last4
 }
 
 // Pay adds amount to what has been spent.
@@ -46,7 +45,14 @@ func (c *Card) Name() string {
 // never run out. Note that a pointer receiver also means only *Card, not
 // Card, implements PaymentMethod: see the checks at the top of this file.
 func (c *Card) Pay(amount Amount) error {
-	return errors.New("Card.Pay: not implemented")
+	if amount <= 0 {
+		return ErrInvalidAmount
+	}
+	if amount > c.Balance() {
+		return &InsufficientFundsError{Method: c.Name(), Need: amount, Have: c.Balance()}
+	}
+	c.spent += amount
+	return nil
 }
 
 // Refund gives amount back to the card, which lowers c.spent.
@@ -57,14 +63,21 @@ func (c *Card) Pay(amount Amount) error {
 //
 // TODO (task 4)
 func (c *Card) Refund(amount Amount) error {
-	return errors.New("Card.Refund: not implemented")
+	if amount <= 0 {
+		return ErrInvalidAmount
+	}
+	if amount > c.spent {
+		return ErrRefundTooLarge
+	}
+	c.spent -= amount
+	return nil
 }
 
 // Balance returns how much can still be spent: Limit minus spent.
 //
 // TODO (task 4)
 func (c *Card) Balance() Amount {
-	return 0
+	return c.Limit - c.spent
 }
 
 // ---------------------------------------------------------------- GiftCard
@@ -85,7 +98,7 @@ func NewGiftCard(code string, balance Amount) *GiftCard {
 //
 // TODO (task 5)
 func (g *GiftCard) Name() string {
-	return ""
+	return "gift card " + g.Code
 }
 
 // Pay takes amount off the balance, with the same rules as Card.Pay:
@@ -94,14 +107,21 @@ func (g *GiftCard) Name() string {
 //
 // TODO (task 5)
 func (g *GiftCard) Pay(amount Amount) error {
-	return errors.New("GiftCard.Pay: not implemented")
+	if amount <= 0 {
+		return ErrInvalidAmount
+	}
+	if amount > g.balance {
+		return &InsufficientFundsError{Method: g.Name(), Need: amount, Have: g.balance}
+	}
+	g.balance -= amount
+	return nil
 }
 
 // Balance returns what is left on the card.
 //
 // TODO (task 5)
 func (g *GiftCard) Balance() Amount {
-	return 0
+	return g.balance
 }
 
 // ---------------------------------------------------------------- Cash
@@ -116,7 +136,7 @@ type Cash struct{}
 //
 // TODO (task 6)
 func (Cash) Name() string {
-	return ""
+	return "cash"
 }
 
 // Pay returns ErrInvalidAmount if amount <= 0, and nil otherwise.
@@ -124,5 +144,8 @@ func (Cash) Name() string {
 // TODO (task 6): the receiver has no name because the method does not use
 // it. That is allowed.
 func (Cash) Pay(amount Amount) error {
-	return errors.New("Cash.Pay: not implemented")
+	if amount <= 0 {
+		return ErrInvalidAmount
+	}
+	return nil
 }
